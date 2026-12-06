@@ -16,9 +16,13 @@
   <img alt="Built with Electron" src="https://img.shields.io/badge/Built%20with-Electron-47848F">
 </p>
 
-**[Download latest Windows preview](https://github.com/mohammadrezasmz2/Wintermas/releases/tag/v0.2.1-preview.23)** · **[Product overview & FAQ](https://designclup.com/wintermas/)** · **[Watch demo](./demo/demo.mp4)** · **[Source for current preview features](https://github.com/mohammadrezasmz2/Wintermas/tree/fix/separate-weather-and-taskbar-art)**
+**[Download Windows Preview 25](https://github.com/mohammadrezasmz2/Wintermas/releases/tag/v0.2.1-preview.25)** · **[Product overview & FAQ](https://designclup.com/wintermas/)** · **[Watch demo](./demo/demo.mp4)** · **[Source for current preview features](https://github.com/mohammadrezasmz2/Wintermas/tree/fix/separate-weather-and-taskbar-art)**
 
 Wintermas is a free-to-download, interactive **Windows desktop snowfall, rain and falling-leaves application**. Weather effects surround your existing windows instead of replacing your wallpaper. Snow settles on window ledges; autumn leaves accumulate in piles; snowballs, snowmen, Santa Claus and seasonal decorations make the desktop interactive.
+
+### Latest published preview: 25
+
+[Preview 25 release notes](https://github.com/mohammadrezasmz2/Wintermas/releases/tag/v0.2.1-preview.25) describe a Windows login-startup migration, an explicit **Launch with Windows** toggle and a default AutoCAD bottom-effects exclusion. It is an unsigned preview. The main-branch feature overview below documents Preview 23; use the release notes for changes in newer builds.
 
 ### Preview 23: visible snowplow on normal taskbars
 
@@ -89,9 +93,9 @@ The **Weather on desktop icons** switch follows your selected theme, with **thre
 
 **Windows 64-bit (x64).** Download the **[latest available release](https://github.com/mohammadrezasmz2/Wintermas/releases)**, or get the current development preview:
 
-**[Wintermas v0.2.1 Preview 23 — download Windows setup (.exe)](https://github.com/mohammadrezasmz2/Wintermas/releases/download/v0.2.1-preview.23/Wintermas-Setup.exe)**
+**[Wintermas v0.2.1 Preview 25 — download Windows setup (.exe)](https://github.com/mohammadrezasmz2/Wintermas/releases/download/v0.2.1-preview.25/Wintermas-Setup.exe)**
 
-The preview release also provides a **[SHA-256 checksum](https://github.com/mohammadrezasmz2/Wintermas/releases/download/v0.2.1-preview.23/Wintermas-Setup.exe.sha256)**.
+The preview release also provides a **[SHA-256 checksum](https://github.com/mohammadrezasmz2/Wintermas/releases/download/v0.2.1-preview.25/Wintermas-Setup.exe.sha256)**.
 
 1. Download the EXE from this repository's official GitHub Releases.
 2. Check the SHA-256 digest against the published checksum if you wish to verify download integrity.
