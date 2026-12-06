@@ -89,7 +89,7 @@ The **Weather on desktop icons** switch follows your selected theme, with **thre
 
 **Windows 64-bit (x64).** Download the **[latest available release](https://github.com/mohammadrezasmz2/Wintermas/releases)**, or get the current development preview:
 
-**[Wintermas v0.2.1 Preview 21 — download Windows setup (.exe)](https://github.com/mohammadrezasmz2/Wintermas/releases/download/v0.2.1-preview.23/Wintermas-Setup.exe)**
+**[Wintermas v0.2.1 Preview 23 — download Windows setup (.exe)](https://github.com/mohammadrezasmz2/Wintermas/releases/download/v0.2.1-preview.23/Wintermas-Setup.exe)**
 
 The preview release also provides a **[SHA-256 checksum](https://github.com/mohammadrezasmz2/Wintermas/releases/download/v0.2.1-preview.23/Wintermas-Setup.exe.sha256)**.
 
@@ -161,3 +161,12 @@ Source code is licensed under [PolyForm Noncommercial 1.0.0](./LICENSE). This re
 **وینترمس (Wintermas)** نرم‌افزاری رایگان برای استفاده غیرتجاری در ویندوز است که دسکتاپ را با سه تم **برفی، بارانی و پاییزی** زنده می‌کند. می‌توانی سرعت و قطر برف را تغییر بدهی، روی لبه پنجره‌ها برف جمع کنی، گلوله برفی بسازی، سه گلوله را تبدیل به **آدم‌برفی** کنی و با **بابانوئل، هدیه‌ها، درخت کریسمس، چراغ‌های تزئینی و ماشین برف‌روب** تعامل داشته باشی. در پاییز، برگ‌ها روی هم جمع می‌شوند و به حرکت ماوس واکنش نشان می‌دهند. Wintermas یک جایگزین مستقل، الهام‌گرفته از ایده KoiArt برای ویندوز است و نسخه رسمی KoiArt نیست.
 
 **[دانلود Wintermas برای ویندوز](https://github.com/mohammadrezasmz2/Wintermas/releases)** · **[معرفی کامل نرم‌افزار](https://designclup.com/wintermas/)**
+
+## Related projects
+
+If this project is useful to you, consider starring it on GitHub, sharing it with someone who would benefit, or sending constructive feedback via [Issues](https://github.com/mohammadrezasmz2/Wintermas/issues).
+
+- [vinyl-tray-player](https://github.com/mohammadrezasmz2/vinyl-tray-player) — Turntable-style local Windows music player with ambient sounds.
+- [pomodoro-hover-timer](https://github.com/mohammadrezasmz2/pomodoro-hover-timer) — Windows focus timer and daily productivity tools.
+
+[Browse all projects](https://github.com/mohammadrezasmz2?tab=repositories)
