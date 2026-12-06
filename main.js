@@ -3,6 +3,7 @@ import { createDiagnostics } from './diagnostics.js';
 import { spawn } from 'node:child_process';
 import { normalizeBottomEdgeApps } from './ui/window-exclusions.js';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
+import { mkdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 
@@ -31,7 +32,7 @@ function send(win, channel, value) {
 
 function trayMenu() {
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open Wintermas', click: showPanel },
+    { label: 'Open Winter Desktop Effects', click: showPanel },
     { label: settings.enabled ? 'Turn Christmas mode off' : 'Turn Christmas mode on', click: () => {
       update({ enabled: !settings.enabled }).catch(console.error);
     } },
@@ -97,8 +98,8 @@ function hidePanel() {
   if (trayHintShown) return;
   trayHintShown = true;
   tray.displayBalloon({
-    title: 'Wintermas is still running',
-    content: 'Click the Wintermas icon near the clock to open it again.',
+    title: 'Winter Desktop Effects is still running',
+    content: 'Click the Winter Desktop Effects icon near the clock to open it again.',
     iconType: 'custom',
     noSound: true,
   });
@@ -387,7 +388,7 @@ async function start() {
   app.setAppUserModelId('Wintermas');
   await app.whenReady();
   const icon = nativeImage.createFromBuffer(await readFile(join(appPath, 'ui', 'icon.png')));
-  if (icon.isEmpty()) throw new Error('Wintermas icon could not be decoded.');
+  if (icon.isEmpty()) throw new Error('Winter Desktop Effects icon could not be decoded.');
   const data = app.getPath('userData');
   await mkdir(data, { recursive: true });
   settingsFile = join(data, 'settings.json');
@@ -408,14 +409,14 @@ async function start() {
     ...expanded, x: area.x + area.width - expanded.width - 8, y: area.y + area.height - expanded.height - 8,
     show: false, icon, frame: false, transparent: true, skipTaskbar: true,
     resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
-    title: 'Wintermas · Christmas',
+    title: 'Winter Desktop Effects',
     webPreferences: { preload: join(app.getAppPath(), 'preload.cjs') },
   });
   panel.setAlwaysOnTop(true, 'screen-saver');
   panel.on('close', event => { if (!quitting) { event.preventDefault(); hidePanel(); } });
   panel.on('blur', () => { if (!panelPinned && !process.argv.includes('--smoke-test')) hidePanel(); });
   tray = new Tray(icon.resize({ width: 32, height: 32, quality: 'best' }));
-  tray.setToolTip('Wintermas');
+  tray.setToolTip('Winter Desktop Effects');
   const rememberTrayClick = () => { lastTrayClick = screen.getCursorScreenPoint(); };
   tray.on('click', () => { rememberTrayClick(); togglePanel(); });
   tray.on('double-click', () => { rememberTrayClick(); showPanel(); });
@@ -476,8 +477,14 @@ async function start() {
   if (process.argv.includes('--smoke-test')) setTimeout(smokeTest, 2500);
 }
 
+// Keep the original data directory and app identity so rebranding does not reset preferences.
+app.setName('Winter Desktop Effects');
 if (process.argv.includes('--smoke-test') && process.env.WINTERMAS_SMOKE_DATA) {
   app.setPath('userData', process.env.WINTERMAS_SMOKE_DATA);
+} else {
+  const legacyData = join(app.getPath('appData'), 'Wintermas');
+  mkdirSync(legacyData, { recursive: true });
+  app.setPath('userData', legacyData);
 }
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

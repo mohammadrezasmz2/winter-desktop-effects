@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>Wintermas Setup</title>
+<title>Winter Desktop Effects Setup</title>
 <style>
 :root{color-scheme:dark;font:14px/1.45 "Segoe UI Variable Text","Segoe UI",sans-serif;color:#edf8ed;background:#0b1913;
 --muted:#a9c8b8;--mint:#c9f2d6;--gold:#f5cf89;--line:#c9f2d62c;--ease:cubic-bezier(.2,.7,.2,1);--spring:cubic-bezier(.34,1.56,.64,1)}
@@ -108,7 +108,7 @@ footer{display:flex;justify-content:flex-end;gap:9px;margin-top:auto}
 </style>
 </head>
 <body>
-<header id="header"><div class="brand"><span>✦</span> WINTERMAS SETUP</div><button class="close" id="close" aria-label="Close installer">×</button></header>
+<header id="header"><div class="brand"><span>✦</span> WINTER DESKTOP EFFECTS SETUP</div><button class="close" id="close" aria-label="Close installer">×</button></header>
 <main>
   <div class="art" id="art" aria-hidden="true">
     <div class="aurora"><i></i><i></i><i></i></div>
@@ -117,13 +117,13 @@ footer{display:flex;justify-content:flex-end;gap:9px;margin-top:auto}
   </div>
   <section class="content" aria-labelledby="title">
     <p class="eyebrow" style="--i:0">A SNOWY DESKTOP</p>
-    <h1 id="title" style="--i:1">Welcome to Wintermas</h1>
+    <h1 id="title" style="--i:1">Welcome to Winter Desktop Effects</h1>
     <p class="description" style="--i:2">Bring snowfall and Christmas decorations to your Windows desktop.</p>
     <div style="--i:3"><label for="folder">Installation folder</label>
     <div class="path"><input id="folder" spellcheck="false" disabled><button class="secondary" id="browse" disabled>Browse</button></div></div>
     <div class="progress" aria-hidden="true" style="animation:none"><i id="bar"></i></div>
     <p id="status" role="status" aria-live="polite" style="--i:4"><span class="badge" aria-hidden="true"></span><span id="msg">Installs for your Windows account.</span></p>
-    <footer style="--i:5"><button class="secondary" id="cancel">Cancel</button><button class="primary" id="install" disabled>Install Wintermas</button></footer>
+    <footer style="--i:5"><button class="secondary" id="cancel">Cancel</button><button class="primary" id="install" disabled>Install Winter Desktop Effects</button></footer>
   </section>
 </main>
 <canvas id="snow" aria-hidden="true"></canvas>
@@ -148,7 +148,7 @@ function setState(next, value = '') {
   folder.disabled = browse.disabled = busy || done;
   cancel.disabled = closeBtn.disabled = busy;
   install.disabled = busy || (!done && !folder.value.trim());
-  const label = done ? 'Open Wintermas' : busy ? 'Installing…' : 'Install Wintermas';
+  const label = done ? 'Open Winter Desktop Effects' : busy ? 'Installing…' : 'Install Winter Desktop Effects';
   if (install.textContent !== label) {
     install.textContent = label;
     install.classList.remove('pop'); void install.offsetWidth; install.classList.add('pop');
@@ -156,7 +156,7 @@ function setState(next, value = '') {
   cancel.textContent = done ? 'Done' : 'Cancel';
   if (busy) { bar.classList.remove('det'); bar.style.width = ''; }
   if (done && prev !== 'done') burst();
-  say(({ installing: 'Installing Wintermas…', done: 'Wintermas is ready. You can also find it in the Start menu.', error: value })[next] || 'Installs for your Windows account.');
+  say(({ installing: 'Installing Winter Desktop Effects…', done: 'Winter Desktop Effects is ready. You can also find it in the Start menu.', error: value })[next] || 'Installs for your Windows account.');
 }
 chrome.webview.addEventListener('message', ({ data }) => {
   if (data.state === 'folder') {

@@ -51,7 +51,7 @@ internal sealed class SetupWindow : Form
 
     public SetupWindow()
     {
-        Text = "Wintermas Setup";
+        Text = "Winter Desktop Effects Setup";
         Icon = new Icon(Resource("Wintermas.Icon"));
         ClientSize = new Size(760, 475);
         FormBorderStyle = FormBorderStyle.None;
@@ -108,8 +108,8 @@ internal sealed class SetupWindow : Form
             };
             core.Navigate(PageUrl);
         } catch (Exception error) {
-            MessageBox.Show(this, "Wintermas Setup needs Microsoft Edge WebView2 Runtime.\n\n" + error.Message,
-                "Wintermas Setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, "Winter Desktop Effects Setup needs Microsoft Edge WebView2 Runtime.\n\n" + error.Message,
+                "Winter Desktop Effects Setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();
         }
     }
@@ -162,8 +162,9 @@ internal sealed class SetupWindow : Form
             throw new ArgumentException("Choose a folder inside the drive.");
         if (Directory.Exists(target) && Directory.GetFileSystemEntries(target).Length != 0 &&
             !(File.Exists(Path.Combine(target, "Wintermas.exe")) &&
-              File.Exists(Path.Combine(target, "Uninstall Wintermas.exe"))))
-            throw new ArgumentException("Choose an empty folder or the existing Wintermas folder.");
+              (File.Exists(Path.Combine(target, "Uninstall Wintermas.exe")) ||
+               File.Exists(Path.Combine(target, "Uninstall Winter Desktop Effects.exe")))))
+            throw new ArgumentException("Choose an empty folder or the existing Winter Desktop Effects folder.");
         return target;
     }
 
@@ -192,7 +193,7 @@ internal sealed class SetupWindow : Form
             }
             var installed = Path.Combine(target, "Wintermas.exe");
             if (!File.Exists(installed))
-                throw new InvalidOperationException("Wintermas could not be found in the selected folder.");
+                throw new InvalidOperationException("Winter Desktop Effects could not be found in the selected folder.");
             return installed;
         } finally {
             try { File.Delete(payload); Directory.Delete(temporary); }

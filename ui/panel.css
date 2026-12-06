@@ -31,7 +31,7 @@ body.open header{height:64px;padding:0 13px;gap:7px;grid-template-columns:42px 1
 body.open .indicator{display:none}
 body.open .title{display:block;grid-column:2;grid-row:1}
 body.open .handle{grid-column:3;grid-row:1}
-h1{margin:0;font:680 22px/1.15 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.55px}
+h1{margin:0;font:680 18px/1.15 "Segoe UI Variable Display","Segoe UI",sans-serif;letter-spacing:-.55px}
 small{display:block;color:var(--muted);font-size:10px;font-weight:400}
 h2{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:11px;font-weight:650;letter-spacing:.04em;color:var(--gold)}
 h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#efce9233,transparent)}
