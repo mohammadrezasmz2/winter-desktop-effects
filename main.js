@@ -1,13 +1,16 @@
+import { mkdirSync } from 'node:fs';
 import { app, BrowserWindow, Menu, Tray, nativeImage, screen, ipcMain, powerMonitor, globalShortcut, shell } from 'electron';
 import { createDiagnostics } from './diagnostics.js';
+import { flyoutBounds } from './ui/flyout-bounds.js';
 import { spawn } from 'node:child_process';
 import { normalizeBottomEdgeApps } from './ui/window-exclusions.js';
-import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
-import { mkdirSync } from 'node:fs';
+import { mkdir, readFile, writeFile, rename, stat, unlink } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { migratePreferences, startupShortcutPath, isWintermasExecutable,
+  isLegacyWintermasLoginItem } from './ui/startup-config.js';
 
-const defaults = { enabled: false, intensity: 65, wind: 15, snowSpeed: 100, snowDiameter: 5, rainSpeed: 100, autumnSpeed: 100, taskbar: true, iconsSnow: true, iconsRain: true, iconsAutumn: true, bottomEdgeExcludeApps: ['SLDWORKS.exe'], paused: true, startup: false, weather: 'snow' };
+const defaults = { enabled: true, intensity: 65, wind: 15, snowSpeed: 100, snowDiameter: 5, rainSpeed: 100, autumnSpeed: 100, taskbar: true, iconsSnow: true, iconsRain: true, iconsAutumn: true, bottomEdgeExcludeApps: ['SLDWORKS.exe', 'acad.exe'], paused: false, startup: true, weather: 'snow', startupPreferenceVersion: 1, cadExclusionsVersion: 1 };
 const collapsed = { width: 96, height: 54 };
 const expanded = { width: 342, height: 735 };
 const appPath = app.getAppPath();
@@ -19,7 +22,6 @@ let trayHintShown = false;
 let quitting = false, locked = false, tracking = false;
 let save = Promise.resolve();
 const overlays = new Map();
-const packagedEntry = process.defaultApp ? [app.getAppPath(), '--quiet'] : ['--quiet'];
 const weathers = ['snow', 'rain', 'autumn'];
 let displayCache;
 const diagnostics = createDiagnostics(app);
@@ -56,11 +58,9 @@ function trayMenu() {
 let panelHiddenAt = 0, panelPinned = false, showWhenSized = false;
 let lastTrayClick;
 
-function placeFlyout() {
-  const { width, height } = panel.getBounds();
+function placeFlyout(requestedSize = expanded) {
   const icon = tray.getBounds();
   // An icon inside the Windows overflow flyout may not have stable bounds.
-  // In that case anchor to the actual click, never to an unrelated cursor.
   const fallbackDisplay = screen.getPrimaryDisplay();
   const fallback = { x: fallbackDisplay.workArea.x + fallbackDisplay.workArea.width - 26,
     y: fallbackDisplay.workArea.y + fallbackDisplay.workArea.height + 8 };
@@ -68,20 +68,24 @@ function placeFlyout() {
     ? { x: icon.x + icon.width / 2, y: icon.y + icon.height / 2 }
     : (lastTrayClick ?? fallback);
   const display = screen.getDisplayNearestPoint({ x: Math.round(anchor.x), y: Math.round(anchor.y) });
-  const area = display.workArea, full = display.bounds, gap = 8;
-  const clampX = x => Math.round(Math.max(area.x + gap, Math.min(x, area.x + area.width - width - gap)));
-  const clampY = y => Math.round(Math.max(area.y + gap, Math.min(y, area.y + area.height - height - gap)));
-  let x = clampX(anchor.x - width / 2);
-  let y = clampY(anchor.y - height - gap);
-  if (area.y > full.y) y = area.y + gap;
-  else if (area.x > full.x) { x = area.x + gap; y = clampY(anchor.y - height / 2); }
-  else if (area.width < full.width) { x = area.x + area.width - width - gap; y = clampY(anchor.y - height / 2); }
-  panel.setPosition(x, Math.round(y));
+  const area = display.workArea, full = display.bounds;
+  const desired = flyoutBounds(area, full, anchor, requestedSize);
+  panel.setBounds(desired);
+  // Windows can constrain the actual size of a non-resizable native window.
+  // Read back its size and position that actual rectangle without forcing a
+  // margin when the window already occupies the whole work area.
+  const actual = panel.getBounds();
+  const corrected = flyoutBounds(area, full, anchor, actual, 8, false);
+  if (actual.x !== corrected.x || actual.y !== corrected.y) {
+    panel.setPosition(corrected.x, corrected.y);
+  }
 }
 
 function showPanel() {
-  placeFlyout();
+  placeFlyout(panel.getBounds());
   panel.show();
+  // Recheck after Windows applies the final visible-window geometry.
+  placeFlyout(panel.getBounds());
   panel.focus();
 }
 
@@ -108,11 +112,9 @@ function hidePanel() {
 }
 
 function sizeWidget(open, contentHeight) {
-  const area = screen.getDisplayMatching(panel.getBounds()).workArea;
   const { width, height: desiredHeight } = expanded;
   const requested = Number.isFinite(contentHeight) ? Math.max(160, Math.min(desiredHeight, Math.ceil(contentHeight))) : desiredHeight;
-  panel.setSize(width, Math.min(requested, area.height - 16));
-  placeFlyout();
+  placeFlyout({ width, height: requested });
   if (showWhenSized && Number.isFinite(contentHeight)) {
     showWhenSized = false;
     showPanel();
@@ -177,8 +179,42 @@ function syncVisibility() {
   }
 }
 
+async function syncLoginStartup() {
+  // Only Wintermas.lnk is created or removed, never other apps' entries.
+  if (process.platform !== 'win32' || !app.isPackaged || process.argv.includes('--smoke-test')) return;
+  const shortcut = startupShortcutPath(app.getPath('appData'));
+  const found = await stat(shortcut).then(() => true, error => {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  });
+  if (found && !isWintermasExecutable(shell.readShortcutLink(shortcut).target)) {
+    throw new Error('The Wintermas startup shortcut is not owned by Wintermas; left untouched.');
+  }
+  if (settings.startup) {
+    await mkdir(dirname(shortcut), { recursive: true });
+    if (!shell.writeShortcutLink(shortcut, 'create', {
+      target: process.execPath, args: '--quiet', cwd: dirname(process.execPath),
+      description: 'Launch Winter Desktop Effects at Windows sign-in',
+    })) throw new Error('Windows could not create the Winter Desktop Effects startup shortcut.');
+    if (!isWintermasExecutable(shell.readShortcutLink(shortcut).target)) {
+      throw new Error('Wintermas startup shortcut verification failed.');
+    }
+  } else if (found) {
+    await unlink(shortcut);
+  }
+  // Remove only the legacy Wintermas per-user Run entry if it belongs to
+  // this app. No other application's startup registration is touched.
+  const old = app.getLoginItemSettings({ path: process.execPath, args: ['--quiet'] });
+  if ((old.launchItems ?? []).some(isLegacyWintermasLoginItem)) {
+    app.setLoginItemSettings({
+      name: 'Wintermas', openAtLogin: false, path: process.execPath, args: ['--quiet'],
+    });
+  }
+}
+
 async function update(patch) {
   if (!patch || typeof patch !== 'object') return settings;
+  const beforeStartup = settings.startup;
   for (const key of ['intensity', 'wind', 'snowSpeed', 'snowDiameter', 'rainSpeed', 'autumnSpeed']) {
     if (!Number.isFinite(patch[key])) continue;
     const min = key === 'wind' ? -100 : key === 'snowDiameter' ? 2 : key.endsWith('Speed') ? 25 : 0;
@@ -192,11 +228,8 @@ async function update(patch) {
   if (weathers.includes(patch.weather)) settings.weather = patch.weather;
   diagnostics.write('info', 'settings', 'changed', patch);
   if ('startup' in patch) {
-    app.setLoginItemSettings({
-      openAtLogin: settings.startup,
-      args: packagedEntry,
-      path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath,
-    });
+    try { await syncLoginStartup(); }
+    catch (error) { settings.startup = beforeStartup; throw error; }
   }
   const snapshot = { ...settings };
   send(panel, 'settings:changed', snapshot);
@@ -296,7 +329,15 @@ function startTracking() {
 }
 
 async function smokeTest() {
+  let phase = 'panel';
+  const report = {};
+  const reportPath = process.env.WINTERMAS_SMOKE_RESULT;
   try {
+    const visibleDeadline = Date.now() + 8000;
+    while (!panel.isVisible() && Date.now() < visibleDeadline) {
+      await new Promise(resolve => setTimeout(resolve, 80));
+    }
+    if (!panel.isVisible()) throw new Error('Flyout did not become visible after startup');
     const panelCheck = await panel.webContents.executeJavaScript(`(async () => {
       const toggle = document.querySelector('#toggle');
       for (let i = 0; i < 40 && document.querySelector('#menu').hidden; i++) {
@@ -308,21 +349,35 @@ async function smokeTest() {
       const actions = menu.querySelectorAll('[data-action]').length;
       const iconReady = toggle.querySelector('img').naturalWidth > 0;
       const options = document.querySelector('#options');
-      const disabledByDefault = options.disabled;
+      const waitForDisabled = async expected => {
+        for (let i = 0; i < 80; i++) {
+          if (options.disabled === expected) return true;
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        return options.disabled === expected;
+      };
+      const enabledByDefault = await waitForDisabled(false);
+      await wintermas.update({ enabled: false });
+      const disabledAfterToggle = await waitForDisabled(true);
       await wintermas.update({ enabled: true, paused: false });
-      const enabledAfterToggle = !options.disabled;
+      const enabledAfterToggle = await waitForDisabled(false);
       const bottom = menu.getBoundingClientRect().bottom;
       const height = innerHeight;
-      return { open, actions, iconReady, bottom, height, disabledByDefault, enabledAfterToggle };
+      return { open, actions, iconReady, bottom, height, enabledByDefault, disabledAfterToggle, enabledAfterToggle };
     })()`);
     const flyout = panel.getBounds();
     const flyoutArea = screen.getDisplayMatching(flyout).workArea;
     const insideWorkArea = flyout.x >= flyoutArea.x && flyout.y >= flyoutArea.y &&
       flyout.x + flyout.width <= flyoutArea.x + flyoutArea.width && flyout.y + flyout.height <= flyoutArea.y + flyoutArea.height;
+    Object.assign(report, { panelCheck, flyout, flyoutArea, insideWorkArea, visible: panel.isVisible() });
+    phase = 'screenshot';
     if (process.env.WINTERMAS_SMOKE_PREVIEW) {
-      await writeFile(process.env.WINTERMAS_SMOKE_PREVIEW, (await panel.capturePage()).toPNG());
+      const screenshot = await panel.capturePage();
+      if (screenshot.isEmpty()) throw new Error('Flyout screenshot is empty');
+      await writeFile(process.env.WINTERMAS_SMOKE_PREVIEW, screenshot.toPNG());
     }
-    const deadline = Date.now() + 4000;
+    phase = 'desktop tracking and overlay';
+    const deadline = Date.now() + 8000;
     while ((!tracking || [...overlays.values()].some(win => win.webContents.isLoading())) && Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 80));
     }
@@ -340,12 +395,14 @@ async function smokeTest() {
           document.querySelector('canvas').width > 0;
       })()`
     )));
-    const panelReady = insideWorkArea && panelCheck.iconReady && panelCheck.open &&
-      panelCheck.disabledByDefault && panelCheck.enabledAfterToggle &&
+    const panelReady = panel.isVisible() && insideWorkArea && panelCheck.iconReady && panelCheck.open &&
+      panelCheck.enabledByDefault && panelCheck.disabledAfterToggle && panelCheck.enabledAfterToggle &&
       panelCheck.actions === 9 && panelCheck.bottom <= panelCheck.height;
+    Object.assign(report, { tracking, panelReady, renderers });
     if (!tracking || !panelReady || !renderers.length || !renderers.every(Boolean)) {
-      throw new Error(JSON.stringify({ tracking, panelCheck, renderers }));
+      throw new Error('Panel, tracking or overlay assertion failed: ' + JSON.stringify(report));
     }
+    phase = 'frame measurements';
     const frameRates = await Promise.all([...overlays.values()].map(win => win.webContents.executeJavaScript(`
       (async () => {
         const context = document.querySelector('canvas').getContext('2d');
@@ -377,9 +434,13 @@ async function smokeTest() {
     console.log('Processes:', JSON.stringify(app.getAppMetrics().map(process => ({
       type: process.type, cpu: process.cpu.percentCPUUsage, privateKiB: process.memory.privateBytes,
     }))));
+    if (reportPath) await writeFile(reportPath, JSON.stringify({ ok: true, ...report, frameRates }, null, 2));
     app.quit();
   } catch (error) {
     console.error(error);
+    if (reportPath) {
+      await writeFile(reportPath, JSON.stringify({ ok: false, phase, ...report, error: String(error), stack: error?.stack }, null, 2)).catch(console.error);
+    }
     app.exit(2);
   }
 }
@@ -392,8 +453,10 @@ async function start() {
   const data = app.getPath('userData');
   await mkdir(data, { recursive: true });
   settingsFile = join(data, 'settings.json');
+  let storedSettings;
   try {
     const stored = JSON.parse(await readFile(settingsFile, 'utf8'));
+    storedSettings = stored;
     settings = Object.fromEntries(Object.entries(defaults).map(([key, value]) =>
       [key, typeof stored[key] === typeof value ? stored[key] : value]));
     trayHintShown = true; // the "where did it go" hint is only for the very first run
@@ -401,12 +464,22 @@ async function start() {
   catch (error) { if (error.code !== 'ENOENT') console.error(error.message); }
   settings.bottomEdgeExcludeApps = normalizeBottomEdgeApps(settings.bottomEdgeExcludeApps);
   if (!weathers.includes(settings.weather)) settings.weather = defaults.weather;
+  const migration = migratePreferences(settings, storedSettings);
+  settings = migration.settings;
   if (process.argv.includes('--smoke-test')) settings = { ...defaults };
+  else {
+    if (migration.changed) {
+      await writeFile(settingsFile + '.tmp', JSON.stringify(settings, null, 2));
+      await rename(settingsFile + '.tmp', settingsFile);
+    }
+    await syncLoginStartup().catch(error => console.error('Wintermas startup setup:', error));
+  }
   await diagnostics.start({ settings, displays: screen.getAllDisplays().map(display => ({ id: display.id,
     bounds: display.bounds, scale: display.scaleFactor, hz: display.displayFrequency })) });
   const area = screen.getPrimaryDisplay().workArea;
   panel = new BrowserWindow({
-    ...expanded, x: area.x + area.width - expanded.width - 8, y: area.y + area.height - expanded.height - 8,
+    ...flyoutBounds(area, screen.getPrimaryDisplay().bounds,
+      { x: area.x + area.width - 26, y: area.y + area.height + 8 }, expanded),
     show: false, icon, frame: false, transparent: true, skipTaskbar: true,
     resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
     title: 'Winter Desktop Effects',
@@ -462,7 +535,7 @@ async function start() {
   });
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(event, () => {
     refreshOverlays();
-    if (panel?.isVisible()) placeFlyout();
+    if (panel?.isVisible()) placeFlyout(panel.getBounds());
   });
   powerMonitor.on('lock-screen', () => { locked = true; syncRuntime(); });
   for (const event of ['suspend', 'resume', 'on-battery', 'on-ac']) {
@@ -471,7 +544,8 @@ async function start() {
   powerMonitor.on('unlock-screen', () => { locked = false; syncRuntime(); });
   syncRuntime();
   // Opened by hand: show the flyout once it has its final size. Started with Windows (--quiet): stay in the tray.
-  if (!process.argv.includes('--smoke-test') && !process.argv.includes('--quiet')) showWhenSized = true;
+  // A smoke test must exercise the same visible flyout as an ordinary manual launch.
+  if (process.argv.includes('--smoke-test') || !process.argv.includes('--quiet')) showWhenSized = true;
   await panel.loadFile('ui/index.html');
 
   if (process.argv.includes('--smoke-test')) setTimeout(smokeTest, 2500);
