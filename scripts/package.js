@@ -23,7 +23,8 @@ await build({
     // No publisher certificate is configured: this output is NOT signed.
     // Signing requires a legitimate Authenticode certificate and cannot be
     // replaced by changing an icon or by suppressing antivirus alerts.
-    win: { icon: 'ui/icon.png', signExecutable: false },
+    // Keep installed executable identity for existing shortcuts and upgrade detection.
+    win: { icon: 'ui/icon.png', signExecutable: false, executableName: 'Wintermas' },
     nsis: {
       artifactName: 'Wintermas-Setup.exe',
       oneClick: false,
