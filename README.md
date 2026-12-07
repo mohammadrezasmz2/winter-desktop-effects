@@ -12,19 +12,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mohammadrezasmz2/Wintermas/releases"><img alt="Download free Windows installer" src="https://img.shields.io/badge/Download-Windows%20x64%20installer-3778C2"></a>
+  <a href="https://github.com/mohammadrezasmz2/winter-desktop-effects/releases/download/v0.2.1-preview.25/Wintermas-Setup.exe"><img alt="Download Windows desktop snow, rain and autumn effects installer" src="https://img.shields.io/badge/Download-Windows%20x64%20installer-3778C2"></a>
   <img alt="Snow, Rain, Autumn" src="https://img.shields.io/badge/Themes-Snow%20%7C%20Rain%20%7C%20Autumn-C08A40">
   <img alt="Free for noncommercial use" src="https://img.shields.io/badge/License-PolyForm%20Noncommercial-448465">
   <img alt="Built with Electron" src="https://img.shields.io/badge/Built%20with-Electron-47848F">
 </p>
 
-**[Download Windows Preview 25](https://github.com/mohammadrezasmz2/Wintermas/releases/tag/v0.2.1-preview.25)** · **[Product overview & FAQ](https://designclup.com/wintermas/)** · **[Watch demo](./demo/demo.mp4)** · **[Source for current preview features](https://github.com/mohammadrezasmz2/Wintermas/tree/fix/separate-weather-and-taskbar-art)**
+**[Download Windows Preview 25 (.exe)](https://github.com/mohammadrezasmz2/winter-desktop-effects/releases/download/v0.2.1-preview.25/Wintermas-Setup.exe)** · **[Product overview & FAQ](https://designclup.com/wintermas/)** · **[Watch demo](./demo/demo.mp4)** · **[Source for current preview features](https://github.com/mohammadrezasmz2/winter-desktop-effects/tree/fix/separate-weather-and-taskbar-art)**
 
 Winter Desktop Effects is a free-to-download, interactive **Windows desktop snowfall, rain and falling-leaves application**. Weather effects surround your existing windows instead of replacing your wallpaper. Snow settles on window ledges; autumn leaves accumulate in piles; snowballs, snowmen, Santa Claus and seasonal decorations make the desktop interactive.
 
 ### Latest published preview: 25
 
-[Preview 25 release notes](https://github.com/mohammadrezasmz2/Wintermas/releases/tag/v0.2.1-preview.25) describe a Windows login-startup migration, an explicit **Launch with Windows** toggle and a default AutoCAD bottom-effects exclusion. It is an unsigned preview. The main-branch feature overview below documents Preview 23; use the release notes for changes in newer builds.
+[Preview 25 release notes](https://github.com/mohammadrezasmz2/winter-desktop-effects/releases/tag/v0.2.1-preview.25) describe a Windows login-startup migration, an explicit **Launch with Windows** toggle and a default AutoCAD bottom-effects exclusion. It is an unsigned preview. The main-branch feature overview below documents Preview 23; use the release notes for changes in newer builds.
 
 ### Preview 23: visible snowplow on normal taskbars
 
@@ -93,11 +93,11 @@ The **Weather on desktop icons** switch follows your selected theme, with **thre
 
 ## Download and install
 
-**Windows 64-bit (x64).** Download the **[latest available release](https://github.com/mohammadrezasmz2/Wintermas/releases)**, or get the current development preview:
+**Windows 64-bit (x64).** Download the **[latest available release](https://github.com/mohammadrezasmz2/winter-desktop-effects/releases)**, or get the current development preview:
 
-**[Winter Desktop Effects v0.2.1 Preview 25 — download Windows setup (.exe)](https://github.com/mohammadrezasmz2/Wintermas/releases/download/v0.2.1-preview.25/Wintermas-Setup.exe)**
+**[Winter Desktop Effects v0.2.1 Preview 25 — download Windows setup (.exe)](https://github.com/mohammadrezasmz2/winter-desktop-effects/releases/download/v0.2.1-preview.25/Wintermas-Setup.exe)**
 
-The preview release also provides a **[SHA-256 checksum](https://github.com/mohammadrezasmz2/Wintermas/releases/download/v0.2.1-preview.25/Wintermas-Setup.exe.sha256)**.
+The preview release also provides a **[SHA-256 checksum](https://github.com/mohammadrezasmz2/winter-desktop-effects/releases/download/v0.2.1-preview.25/Wintermas-Setup.exe.sha256)**.
 
 1. Download the EXE from this repository's official GitHub Releases.
 2. Check the SHA-256 digest against the published checksum if you wish to verify download integrity.
@@ -106,7 +106,7 @@ The preview release also provides a **[SHA-256 checksum](https://github.com/moha
 
 **Security:** Preview installers may be **unsigned**. A matching checksum confirms file integrity relative to the release, **not** that the software is safe. If antivirus reports a detection, investigate it rather than disabling security protections. You can uninstall Winter Desktop Effects from **Windows Settings → Apps → Installed apps**.
 
-**Source code note:** The `main` branch contains the current development source for the three themes, icon weather controls and taskbar fixes. Each downloadable preview is frozen under its own [release tag](https://github.com/mohammadrezasmz2/Wintermas/releases); Preview 23 retains the Preview 18 icon recognition method and the weather-on-icons switches, and adds app-specific bottom-edge exclusions, cursor-snow safeguards and invisible rain wet-edge stripes.
+**Source code note:** The `main` branch contains the current development source for the three themes, icon weather controls and taskbar fixes. Each downloadable preview is frozen under its own [release tag](https://github.com/mohammadrezasmz2/winter-desktop-effects/releases); Preview 23 retains the Preview 18 icon recognition method and the weather-on-icons switches, and adds app-specific bottom-edge exclusions, cursor-snow safeguards and invisible rain wet-edge stripes.
 
 ## Frequently asked questions
 
@@ -166,11 +166,11 @@ Source code is licensed under [PolyForm Noncommercial 1.0.0](./LICENSE). This re
 
 **Winter Desktop Effects (افکت‌های زمستانی دسکتاپ)** نرم‌افزاری رایگان برای استفاده غیرتجاری در ویندوز است که دسکتاپ را با سه تم **برفی، بارانی و پاییزی** زنده می‌کند. می‌توانی سرعت و قطر برف را تغییر بدهی، روی لبه پنجره‌ها برف جمع کنی، گلوله برفی بسازی، سه گلوله را تبدیل به **آدم‌برفی** کنی و با **بابانوئل، هدیه‌ها، درخت کریسمس، چراغ‌های تزئینی و ماشین برف‌روب** تعامل داشته باشی. در پاییز، برگ‌ها روی هم جمع می‌شوند و به حرکت ماوس واکنش نشان می‌دهند. Winter Desktop Effects یک جایگزین مستقل، الهام‌گرفته از ایده KoiArt برای ویندوز است و نسخه رسمی KoiArt نیست.
 
-**[دانلود Winter Desktop Effects برای ویندوز](https://github.com/mohammadrezasmz2/Wintermas/releases)** · **[معرفی کامل نرم‌افزار](https://designclup.com/wintermas/)**
+**[دانلود Winter Desktop Effects برای ویندوز](https://github.com/mohammadrezasmz2/winter-desktop-effects/releases)** · **[معرفی کامل نرم‌افزار](https://designclup.com/wintermas/)**
 
 ## Related projects
 
-If this project is useful to you, consider starring it on GitHub, sharing it with someone who would benefit, or sending constructive feedback via [Issues](https://github.com/mohammadrezasmz2/Wintermas/issues).
+If this project is useful to you, consider starring it on GitHub, sharing it with someone who would benefit, or sending constructive feedback via [Issues](https://github.com/mohammadrezasmz2/winter-desktop-effects/issues).
 
 - [vinyl-tray-player](https://github.com/mohammadrezasmz2/vinyl-tray-player) — Turntable-style local Windows music player with ambient sounds.
 - [pomodoro-hover-timer](https://github.com/mohammadrezasmz2/pomodoro-hover-timer) — Windows focus timer and daily productivity tools.
