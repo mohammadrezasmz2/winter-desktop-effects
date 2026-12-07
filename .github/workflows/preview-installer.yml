@@ -3,7 +3,8 @@ name: Build Wintermas preview installer
 on:
   push:
     branches:
-      - fix/separate-weather-and-taskbar-art
+      - fix/persist-weather-autostart-snowballs
+      - rebrand/winter-desktop-effects
 
 permissions:
   contents: write
@@ -65,6 +66,40 @@ jobs:
             throw "NSIS completed but Wintermas.exe is absent from $target"
           }
           Write-Host 'Standard NSIS installer smoke test passed.'
+      - name: Check rebranded installed application
+        if: github.ref == 'refs/heads/rebrand/winter-desktop-effects'
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'Wintermas-Install-Smoke'
+          $exe = Join-Path $target 'Wintermas.exe'
+          $product = (Get-Item $exe).VersionInfo.ProductName
+          if ($product -ne 'Winter Desktop Effects') { throw "Unexpected product name: $product" }
+          $env:WINTERMAS_SMOKE_DATA = Join-Path $env:RUNNER_TEMP 'Winter-Desktop-Effects-Smoke-Data'
+          $env:WINTERMAS_SMOKE_PREVIEW = Join-Path $env:RUNNER_TEMP 'Winter-Desktop-Effects-preview.png'
+          $env:WINTERMAS_SMOKE_RESULT = Join-Path $env:RUNNER_TEMP 'Winter-Desktop-Effects-smoke-result.json'
+          New-Item -ItemType Directory -Force -Path $env:WINTERMAS_SMOKE_DATA | Out-Null
+          $app = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
+          try {
+            if (!$app.WaitForExit(90000)) { Stop-Process -Id $app.Id -Force; throw 'App smoke test timed out' }
+            if ($app.ExitCode -ne 0) { throw "App smoke test exited: $($app.ExitCode)" }
+            if (!(Test-Path $env:WINTERMAS_SMOKE_PREVIEW)) { throw 'Preview screenshot missing' }
+            if (!(Test-Path $env:WINTERMAS_SMOKE_RESULT)) { throw 'Smoke result missing' }
+            if (!(Get-Content -Raw $env:WINTERMAS_SMOKE_RESULT | ConvertFrom-Json).ok) { throw 'Smoke report failed' }
+          } finally {
+            if (Test-Path $env:WINTERMAS_SMOKE_RESULT) { Get-Content -Raw $env:WINTERMAS_SMOKE_RESULT | Write-Host }
+            $log = Join-Path $env:WINTERMAS_SMOKE_DATA 'logs/wintermas.log'
+            if (Test-Path $log) { Get-Content $log -Tail 80 | Write-Host }
+          }
+      - name: Upload smoke test diagnostics
+        if: always() && github.ref == 'refs/heads/rebrand/winter-desktop-effects'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Winter-Desktop-Effects-smoke-diagnostics
+          path: |
+            ${{ runner.temp }}/Winter-Desktop-Effects-smoke-result.json
+            ${{ runner.temp }}/Winter-Desktop-Effects-preview.png
+            ${{ runner.temp }}/Winter-Desktop-Effects-Smoke-Data/logs/wintermas.log
+          if-no-files-found: ignore
       - name: Upload installer and checksum as build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -74,10 +109,11 @@ jobs:
             dist/setup/Wintermas-Setup.exe.sha256
           if-no-files-found: error
       - name: Publish preview download
+        if: github.ref == 'refs/heads/fix/persist-weather-autostart-snowballs'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: v0.2.1-preview.23
+          RELEASE_TAG: v0.2.1-preview.25
         run: |
-          gh release create $env:RELEASE_TAG 'dist/setup/Wintermas-Setup.exe' 'dist/setup/Wintermas-Setup.exe.sha256' --target $env:GITHUB_SHA --title 'Wintermas 0.2.1 Preview 23 — restore snowplough and taskbar piles outside CAD' --prerelease --notes 'Preview 23: fixes regression where ordinary application window masks hid the snowplough, Santa and taskbar snow while the sweep continued. Taskbar snow, leaf piles and moving actors now use a dedicated taskbar clip; window content still masks other effects. A background SolidWorks window no longer suppresses bottom decorations while a normal window covers it; exclusions apply only to exposed bottom-edge app spans. Includes regression tests for foreground and partially occluded CAD windows. Includes conservative fallback instead of inventing deep icon contours. Preserves instant icon-drag shedding and stable anchors. Previous instant mouse-drag powder shedding preserved. Uses safe UI Automation and shell icon APIs without Explorer injection. Direct NSIS installer with Windows smoke test and SHA-256 checksum. Direct standard NSIS installer with install smoke test and SHA-256 checksum. IMPORTANT: unsigned preview; do not bypass antivirus warnings.'
+          gh release create $env:RELEASE_TAG 'dist/setup/Wintermas-Setup.exe' 'dist/setup/Wintermas-Setup.exe.sha256' --target $env:GITHUB_SHA --title 'Wintermas Preview 25 - safe startup and AutoCAD exclusion' --prerelease --notes 'Preview 25: fixes upgrade from older startup:false defaults by a one-time migration; enables Windows login startup using a Wintermas-only shortcut in the current-user Startup folder; leaves other startup applications untouched and removes only the verified legacy Wintermas registry entry. Adds an explicit Launch with Windows toggle and adds acad.exe (AutoCAD) to the bottom effects exclusion beside SLDWORKS.exe, including existing installations. Preserves weather settings, snowballs/snowmen and gentle fullscreen snow dismissal from Preview 24. Windows CI tests and silent installer smoke test. Unsigned preview: do not bypass antivirus warnings.'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
