@@ -1,0 +1,76 @@
+name: Publish verified Winter Desktop Effects Preview 26
+on:
+  push:
+    branches:
+      - release/publish-preview-26
+    paths:
+      - '.github/workflows/publish-preview-26.yml'
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: winter-desktop-effects-preview-26
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_SHA: 1a647bc28565ee1c21e98b242d5f20f7255c8868
+      RUN_ID: '47800026035'
+      ARTIFACT_ID: '16049638510'
+      EXPECTED_SHA256: '2aa8667ea8857cae37343659f891ecd3a79727606ae6a2863e0ca853b4942234'
+      RELEASE_TAG: v0.2.1-preview.26
+    steps:
+      - name: Verify the exact successful Windows build
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .conclusion)" = success
+          test "$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .head_sha)" = "$SOURCE_SHA"
+          test "$(gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID" --jq .name)" = Wintermas-Preview-Windows-x64
+          test "$(gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID" --jq .workflow_run.id)" = "$RUN_ID"
+          test "$(gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID" --jq .expired)" = false
+      - name: Retrieve and verify installer bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download "$RUN_ID" --repo "$GH_REPO" --name Wintermas-Preview-Windows-x64 --dir verified
+          cd verified
+          printf '%s  %s\n' "$EXPECTED_SHA256" Wintermas-Setup.exe | sha256sum --check
+          test "$(awk '{print $1; exit}' Wintermas-Setup.exe.sha256)" = "$EXPECTED_SHA256"
+          mv Wintermas-Setup.exe Winter-Desktop-Effects-Setup.exe
+          sha256sum Winter-Desktop-Effects-Setup.exe > Winter-Desktop-Effects-Setup.exe.sha256
+      - name: Publish new pre-release without replacing existing assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'NOTES'
+          ## Winter Desktop Effects — Preview 26
+          
+          Formerly Wintermas. This preview keeps the seasonal snow, rain and autumn effects, while introducing the new display name.
+          
+          - New product name in the desktop interface and Windows executable metadata.
+          - Fixed flyout positioning on small displays and improved placement around the taskbar.
+          - Retained legacy internal executable, application ID and settings directory for compatibility.
+          - Includes Preview 25's startup and AutoCAD exclusion improvements.
+          
+          **Windows x64:** download `Winter-Desktop-Effects-Setup.exe`. The accompanying SHA-256 file verifies the installer.
+          
+          ### Validation
+          The published binary is the exact installer from [successful Windows build #40](https://github.com/mohammadrezasmz2/winter-desktop-effects/actions/runs/47800026035): 114 passing unit tests, successful silent installation, and successful installed-app smoke test (panel, desktop tracking and overlay). Manual upgrade testing on an existing user installation has not been completed.
+          
+          **Unsigned pre-release:** investigate antivirus or Windows security warnings; do not bypass them. Free for permitted noncommercial use under the repository license. Original upstream attribution is retained.
+          
+          ### فارسی
+          نام جدید نرم‌افزار، اصلاح موقعیت پنجره در نمایشگرهای کوچک و حفظ شناسه‌های داخلی نسخه‌های قبلی. فایل نصب ویندوز ۶۴ بیتی را از Assets دریافت کنید. این نسخه آزمایشی و بدون امضای دیجیتال ویندوز است.
+          NOTES
+          gh release create "$RELEASE_TAG" verified/Winter-Desktop-Effects-Setup.exe verified/Winter-Desktop-Effects-Setup.exe.sha256 --repo "$GH_REPO" --target "$SOURCE_SHA" --title "Winter Desktop Effects — Preview 26" --prerelease --notes-file release-notes.md
+      - name: Verify published release metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json tagName,isDraft,isPrerelease,assets,url
+          test "$(gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json isDraft --jq .isDraft)" = false
+          test "$(gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json isPrerelease --jq .isPrerelease)" = true
