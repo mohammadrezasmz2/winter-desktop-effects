@@ -76,11 +76,30 @@ jobs:
           if ($product -ne 'Winter Desktop Effects') { throw "Unexpected product name: $product" }
           $env:WINTERMAS_SMOKE_DATA = Join-Path $env:RUNNER_TEMP 'Winter-Desktop-Effects-Smoke-Data'
           $env:WINTERMAS_SMOKE_PREVIEW = Join-Path $env:RUNNER_TEMP 'Winter-Desktop-Effects-preview.png'
+          $env:WINTERMAS_SMOKE_RESULT = Join-Path $env:RUNNER_TEMP 'Winter-Desktop-Effects-smoke-result.json'
           New-Item -ItemType Directory -Force -Path $env:WINTERMAS_SMOKE_DATA | Out-Null
           $app = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
-          if (!$app.WaitForExit(90000)) { Stop-Process -Id $app.Id -Force; throw 'App smoke test timed out' }
-          if ($app.ExitCode -ne 0) { throw "App smoke test exited: $($app.ExitCode)" }
-          if (!(Test-Path $env:WINTERMAS_SMOKE_PREVIEW)) { throw 'Preview screenshot missing' }
+          try {
+            if (!$app.WaitForExit(90000)) { Stop-Process -Id $app.Id -Force; throw 'App smoke test timed out' }
+            if ($app.ExitCode -ne 0) { throw "App smoke test exited: $($app.ExitCode)" }
+            if (!(Test-Path $env:WINTERMAS_SMOKE_PREVIEW)) { throw 'Preview screenshot missing' }
+            if (!(Test-Path $env:WINTERMAS_SMOKE_RESULT)) { throw 'Smoke result missing' }
+            if (!(Get-Content -Raw $env:WINTERMAS_SMOKE_RESULT | ConvertFrom-Json).ok) { throw 'Smoke report failed' }
+          } finally {
+            if (Test-Path $env:WINTERMAS_SMOKE_RESULT) { Get-Content -Raw $env:WINTERMAS_SMOKE_RESULT | Write-Host }
+            $log = Join-Path $env:WINTERMAS_SMOKE_DATA 'logs/wintermas.log'
+            if (Test-Path $log) { Get-Content $log -Tail 80 | Write-Host }
+          }
+      - name: Upload smoke test diagnostics
+        if: always() && github.ref == 'refs/heads/rebrand/winter-desktop-effects'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Winter-Desktop-Effects-smoke-diagnostics
+          path: |
+            ${{ runner.temp }}/Winter-Desktop-Effects-smoke-result.json
+            ${{ runner.temp }}/Winter-Desktop-Effects-preview.png
+            ${{ runner.temp }}/Winter-Desktop-Effects-Smoke-Data/logs/wintermas.log
+          if-no-files-found: ignore
       - name: Upload installer and checksum as build artifacts
         uses: actions/upload-artifact@v4
         with:

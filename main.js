@@ -328,7 +328,15 @@ function startTracking() {
 }
 
 async function smokeTest() {
+  let phase = 'panel';
+  const report = {};
+  const reportPath = process.env.WINTERMAS_SMOKE_RESULT;
   try {
+    const visibleDeadline = Date.now() + 8000;
+    while (!panel.isVisible() && Date.now() < visibleDeadline) {
+      await new Promise(resolve => setTimeout(resolve, 80));
+    }
+    if (!panel.isVisible()) throw new Error('Flyout did not become visible after startup');
     const panelCheck = await panel.webContents.executeJavaScript(`(async () => {
       const toggle = document.querySelector('#toggle');
       for (let i = 0; i < 40 && document.querySelector('#menu').hidden; i++) {
@@ -340,11 +348,18 @@ async function smokeTest() {
       const actions = menu.querySelectorAll('[data-action]').length;
       const iconReady = toggle.querySelector('img').naturalWidth > 0;
       const options = document.querySelector('#options');
-      const enabledByDefault = !options.disabled;
+      const waitForDisabled = async expected => {
+        for (let i = 0; i < 80; i++) {
+          if (options.disabled === expected) return true;
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        return options.disabled === expected;
+      };
+      const enabledByDefault = await waitForDisabled(false);
       await wintermas.update({ enabled: false });
-      const disabledAfterToggle = options.disabled;
+      const disabledAfterToggle = await waitForDisabled(true);
       await wintermas.update({ enabled: true, paused: false });
-      const enabledAfterToggle = !options.disabled;
+      const enabledAfterToggle = await waitForDisabled(false);
       const bottom = menu.getBoundingClientRect().bottom;
       const height = innerHeight;
       return { open, actions, iconReady, bottom, height, enabledByDefault, disabledAfterToggle, enabledAfterToggle };
@@ -353,10 +368,15 @@ async function smokeTest() {
     const flyoutArea = screen.getDisplayMatching(flyout).workArea;
     const insideWorkArea = flyout.x >= flyoutArea.x && flyout.y >= flyoutArea.y &&
       flyout.x + flyout.width <= flyoutArea.x + flyoutArea.width && flyout.y + flyout.height <= flyoutArea.y + flyoutArea.height;
+    Object.assign(report, { panelCheck, flyout, flyoutArea, insideWorkArea, visible: panel.isVisible() });
+    phase = 'screenshot';
     if (process.env.WINTERMAS_SMOKE_PREVIEW) {
-      await writeFile(process.env.WINTERMAS_SMOKE_PREVIEW, (await panel.capturePage()).toPNG());
+      const screenshot = await panel.capturePage();
+      if (screenshot.isEmpty()) throw new Error('Flyout screenshot is empty');
+      await writeFile(process.env.WINTERMAS_SMOKE_PREVIEW, screenshot.toPNG());
     }
-    const deadline = Date.now() + 4000;
+    phase = 'desktop tracking and overlay';
+    const deadline = Date.now() + 8000;
     while ((!tracking || [...overlays.values()].some(win => win.webContents.isLoading())) && Date.now() < deadline) {
       await new Promise(resolve => setTimeout(resolve, 80));
     }
@@ -374,12 +394,14 @@ async function smokeTest() {
           document.querySelector('canvas').width > 0;
       })()`
     )));
-    const panelReady = insideWorkArea && panelCheck.iconReady && panelCheck.open &&
+    const panelReady = panel.isVisible() && insideWorkArea && panelCheck.iconReady && panelCheck.open &&
       panelCheck.enabledByDefault && panelCheck.disabledAfterToggle && panelCheck.enabledAfterToggle &&
       panelCheck.actions === 9 && panelCheck.bottom <= panelCheck.height;
+    Object.assign(report, { tracking, panelReady, renderers });
     if (!tracking || !panelReady || !renderers.length || !renderers.every(Boolean)) {
-      throw new Error(JSON.stringify({ tracking, panelCheck, renderers }));
+      throw new Error('Panel, tracking or overlay assertion failed: ' + JSON.stringify(report));
     }
+    phase = 'frame measurements';
     const frameRates = await Promise.all([...overlays.values()].map(win => win.webContents.executeJavaScript(`
       (async () => {
         const context = document.querySelector('canvas').getContext('2d');
@@ -411,9 +433,13 @@ async function smokeTest() {
     console.log('Processes:', JSON.stringify(app.getAppMetrics().map(process => ({
       type: process.type, cpu: process.cpu.percentCPUUsage, privateKiB: process.memory.privateBytes,
     }))));
+    if (reportPath) await writeFile(reportPath, JSON.stringify({ ok: true, ...report, frameRates }, null, 2));
     app.quit();
   } catch (error) {
     console.error(error);
+    if (reportPath) {
+      await writeFile(reportPath, JSON.stringify({ ok: false, phase, ...report, error: String(error), stack: error?.stack }, null, 2)).catch(console.error);
+    }
     app.exit(2);
   }
 }
@@ -516,7 +542,8 @@ async function start() {
   powerMonitor.on('unlock-screen', () => { locked = false; syncRuntime(); });
   syncRuntime();
   // Opened by hand: show the flyout once it has its final size. Started with Windows (--quiet): stay in the tray.
-  if (!process.argv.includes('--smoke-test') && !process.argv.includes('--quiet')) showWhenSized = true;
+  // A smoke test must exercise the same visible flyout as an ordinary manual launch.
+  if (process.argv.includes('--smoke-test') || !process.argv.includes('--quiet')) showWhenSized = true;
   await panel.loadFile('ui/index.html');
 
   if (process.argv.includes('--smoke-test')) setTimeout(smokeTest, 2500);
