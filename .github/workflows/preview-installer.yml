@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/persist-weather-autostart-snowballs
+      - rebrand/winter-desktop-effects
 
 permissions:
   contents: write
@@ -65,6 +66,21 @@ jobs:
             throw "NSIS completed but Wintermas.exe is absent from $target"
           }
           Write-Host 'Standard NSIS installer smoke test passed.'
+      - name: Check rebranded installed application
+        if: github.ref == 'refs/heads/rebrand/winter-desktop-effects'
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'Wintermas-Install-Smoke'
+          $exe = Join-Path $target 'Wintermas.exe'
+          $product = (Get-Item $exe).VersionInfo.ProductName
+          if ($product -ne 'Winter Desktop Effects') { throw "Unexpected product name: $product" }
+          $env:WINTERMAS_SMOKE_DATA = Join-Path $env:RUNNER_TEMP 'Winter-Desktop-Effects-Smoke-Data'
+          $env:WINTERMAS_SMOKE_PREVIEW = Join-Path $env:RUNNER_TEMP 'Winter-Desktop-Effects-preview.png'
+          New-Item -ItemType Directory -Force -Path $env:WINTERMAS_SMOKE_DATA | Out-Null
+          $app = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
+          if (!$app.WaitForExit(90000)) { Stop-Process -Id $app.Id -Force; throw 'App smoke test timed out' }
+          if ($app.ExitCode -ne 0) { throw "App smoke test exited: $($app.ExitCode)" }
+          if (!(Test-Path $env:WINTERMAS_SMOKE_PREVIEW)) { throw 'Preview screenshot missing' }
       - name: Upload installer and checksum as build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -74,6 +90,7 @@ jobs:
             dist/setup/Wintermas-Setup.exe.sha256
           if-no-files-found: error
       - name: Publish preview download
+        if: github.ref == 'refs/heads/fix/persist-weather-autostart-snowballs'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
