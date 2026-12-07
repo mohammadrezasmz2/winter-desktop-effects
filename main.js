@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { app, BrowserWindow, Menu, Tray, nativeImage, screen, ipcMain, powerMonitor, globalShortcut, shell } from 'electron';
 import { createDiagnostics } from './diagnostics.js';
+import { flyoutBounds } from './ui/flyout-bounds.js';
 import { spawn } from 'node:child_process';
 import { normalizeBottomEdgeApps } from './ui/window-exclusions.js';
 import { mkdir, readFile, writeFile, rename, stat, unlink } from 'node:fs/promises';
@@ -57,11 +58,9 @@ function trayMenu() {
 let panelHiddenAt = 0, panelPinned = false, showWhenSized = false;
 let lastTrayClick;
 
-function placeFlyout() {
-  const { width, height } = panel.getBounds();
+function placeFlyout(requestedSize = expanded) {
   const icon = tray.getBounds();
   // An icon inside the Windows overflow flyout may not have stable bounds.
-  // In that case anchor to the actual click, never to an unrelated cursor.
   const fallbackDisplay = screen.getPrimaryDisplay();
   const fallback = { x: fallbackDisplay.workArea.x + fallbackDisplay.workArea.width - 26,
     y: fallbackDisplay.workArea.y + fallbackDisplay.workArea.height + 8 };
@@ -69,20 +68,24 @@ function placeFlyout() {
     ? { x: icon.x + icon.width / 2, y: icon.y + icon.height / 2 }
     : (lastTrayClick ?? fallback);
   const display = screen.getDisplayNearestPoint({ x: Math.round(anchor.x), y: Math.round(anchor.y) });
-  const area = display.workArea, full = display.bounds, gap = 8;
-  const clampX = x => Math.round(Math.max(area.x + gap, Math.min(x, area.x + area.width - width - gap)));
-  const clampY = y => Math.round(Math.max(area.y + gap, Math.min(y, area.y + area.height - height - gap)));
-  let x = clampX(anchor.x - width / 2);
-  let y = clampY(anchor.y - height - gap);
-  if (area.y > full.y) y = area.y + gap;
-  else if (area.x > full.x) { x = area.x + gap; y = clampY(anchor.y - height / 2); }
-  else if (area.width < full.width) { x = area.x + area.width - width - gap; y = clampY(anchor.y - height / 2); }
-  panel.setPosition(x, Math.round(y));
+  const area = display.workArea, full = display.bounds;
+  const desired = flyoutBounds(area, full, anchor, requestedSize);
+  panel.setBounds(desired);
+  // Windows can constrain the actual size of a non-resizable native window.
+  // Read back its size and position that actual rectangle without forcing a
+  // margin when the window already occupies the whole work area.
+  const actual = panel.getBounds();
+  const corrected = flyoutBounds(area, full, anchor, actual, 8, false);
+  if (actual.x !== corrected.x || actual.y !== corrected.y) {
+    panel.setPosition(corrected.x, corrected.y);
+  }
 }
 
 function showPanel() {
-  placeFlyout();
+  placeFlyout(panel.getBounds());
   panel.show();
+  // Recheck after Windows applies the final visible-window geometry.
+  placeFlyout(panel.getBounds());
   panel.focus();
 }
 
@@ -109,11 +112,9 @@ function hidePanel() {
 }
 
 function sizeWidget(open, contentHeight) {
-  const area = screen.getDisplayMatching(panel.getBounds()).workArea;
   const { width, height: desiredHeight } = expanded;
   const requested = Number.isFinite(contentHeight) ? Math.max(160, Math.min(desiredHeight, Math.ceil(contentHeight))) : desiredHeight;
-  panel.setSize(width, Math.min(requested, area.height - 16));
-  placeFlyout();
+  placeFlyout({ width, height: requested });
   if (showWhenSized && Number.isFinite(contentHeight)) {
     showWhenSized = false;
     showPanel();
@@ -477,7 +478,8 @@ async function start() {
     bounds: display.bounds, scale: display.scaleFactor, hz: display.displayFrequency })) });
   const area = screen.getPrimaryDisplay().workArea;
   panel = new BrowserWindow({
-    ...expanded, x: area.x + area.width - expanded.width - 8, y: area.y + area.height - expanded.height - 8,
+    ...flyoutBounds(area, screen.getPrimaryDisplay().bounds,
+      { x: area.x + area.width - 26, y: area.y + area.height + 8 }, expanded),
     show: false, icon, frame: false, transparent: true, skipTaskbar: true,
     resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
     title: 'Winter Desktop Effects',
@@ -533,7 +535,7 @@ async function start() {
   });
   for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(event, () => {
     refreshOverlays();
-    if (panel?.isVisible()) placeFlyout();
+    if (panel?.isVisible()) placeFlyout(panel.getBounds());
   });
   powerMonitor.on('lock-screen', () => { locked = true; syncRuntime(); });
   for (const event of ['suspend', 'resume', 'on-battery', 'on-ac']) {
